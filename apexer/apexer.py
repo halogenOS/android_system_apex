@@ -671,14 +671,13 @@ def CreateImageF2fs(args, manifests_dir, img_file):
   # F2FS requires a ~100M minimum size (necessary for ART, could be reduced
   # a bit for other)
   # TODO(b/158453869): relax these requirements for readonly devices
-  size_in_mb = (GetDirSize(args.input_dir) // (1024 * 1024))
+  bytes_per_mb = 1024 * 1024
+  size_in_mb = (GetDirSize(args.input_dir) // bytes_per_mb)
   size_in_mb += 100
 
   # Create an empty image
-  cmd = ['/usr/bin/fallocate']
-  cmd.extend(['-l', str(size_in_mb) + 'M'])
-  cmd.append(img_file)
-  RunCommand(cmd, args.verbose)
+  with open(img_file, 'wb') as image:
+    image.truncate(size_in_mb * bytes_per_mb)
 
   # Format the image to F2FS
   cmd = ['make_f2fs']
@@ -749,12 +748,8 @@ def CreateImageErofs(args, work_dir, manifests_dir, img_file):
 
   # The minimum image size of erofs is 4k, which will cause an error
   # when execute generate_hash_tree in avbtool
-  cmd = ['/bin/ls', '-lgG', img_file]
-  output, _ = RunCommand(cmd, verbose=False)
-  image_size = int(output.split()[2])
-  if image_size == 4096:
-    cmd = ['/usr/bin/fallocate', '-l', '8k', img_file]
-    RunCommand(cmd, verbose=False)
+  if os.path.getsize(img_file) == 4096:
+    os.truncate(img_file, 8192)
 
 
 def CreateImage(args, work_dir, manifests_dir, img_file):
